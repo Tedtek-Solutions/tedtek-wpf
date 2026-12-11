@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
-import { CreateProjectDto } from '../../projects/dto/create-project.dto';
-import { WebsiteSpec } from '../../templates/types/website-spec';
+import type { WebsiteSpec } from '../../templates/types/website-spec';
 
-import {
+import type {
   GeneratedPage,
   SiteGenerator,
 } from './site-generator.interface';
@@ -12,16 +11,13 @@ import { SectionRegistry } from '../section-registry.service';
 
 import { BUSINESS_MODERN_TEMPLATE } from '../templates/business-modern.template';
 
-import { HeroSectionData } from '../sections/hero.section';
-import { AboutSectionData } from '../sections/about.section';
-import { ServicesSectionData } from '../sections/services.section';
+import type { HeroSectionData } from '../sections/hero.section';
+import type { AboutSectionData } from '../sections/about.section';
+import type { ServicesSectionData } from '../sections/services.section';
 
 @Injectable()
-export class BusinessGenerator
-  implements SiteGenerator
-{
-  readonly templateId =
-    BUSINESS_MODERN_TEMPLATE.id;
+export class BusinessGenerator implements SiteGenerator {
+  readonly templateId = BUSINESS_MODERN_TEMPLATE.id;
 
   readonly templateVersion =
     BUSINESS_MODERN_TEMPLATE.version;
@@ -30,64 +26,63 @@ export class BusinessGenerator
     private readonly sectionRegistry: SectionRegistry,
   ) {}
 
-  generatePages(
-    spec: WebsiteSpec,
-  ): GeneratedPage[] {
-    const dto = 
-      data as CreateProjectDto;
-
-    return dto.pages.map((page) => ({
+  generatePages(spec: WebsiteSpec): GeneratedPage[] {
+    return spec.pages.map((page) => ({
       key: page.key,
       title: page.title,
       slug: page.slug,
       enabled: page.enabled ?? true,
       content:
         page.key === 'home'
-          ? this.generateHomePage(dto)
+          ? this.generateHomePage(spec)
           : '',
     }));
   }
 
-  private generateHomePage(
-    dto: CreateProjectDto,
-  ): string {
-    const sections =
-      BUSINESS_MODERN_TEMPLATE.sections.map(
-        (sectionId) =>
-          this.renderSection(sectionId, dto),
-      );
-
-    return sections
+  private generateHomePage(spec: WebsiteSpec): string {
+    return BUSINESS_MODERN_TEMPLATE.sections
+      .map((sectionId) =>
+        this.renderSection(sectionId, spec),
+      )
       .filter(Boolean)
       .join('\n\n');
   }
 
   private renderSection(
     sectionId: string,
-    dto: CreateProjectDto,
+    spec: WebsiteSpec,
   ): string {
     const section =
       this.sectionRegistry.resolve(sectionId);
 
     switch (sectionId) {
-      case 'hero':
-        return section.render({
-          title: dto.business.name,
-          description: dto.business.description,
+      case 'hero': {
+        const data: HeroSectionData = {
+          title: spec.business.name,
+          description: spec.business.description ?? '',
           buttonText: 'Contact Us',
-        } as HeroSectionData);
+        };
 
-      case 'about':
-        return section.render({
-          businessName: dto.business.name,
-          location: dto.business.location,
-          description: dto.business.description,
-        } as AboutSectionData);
+        return section.render(data);
+      }
 
-      case 'services':
-        return section.render({
-          services: dto.content.services ?? [],
-        } as ServicesSectionData);
+      case 'about': {
+        const data: AboutSectionData = {
+          businessName: spec.business.name,
+          location: spec.business.location ?? '',
+          description: spec.business.description ?? '',
+        };
+
+        return section.render(data);
+      }
+
+      case 'services': {
+        const data: ServicesSectionData = {
+          services: spec.content.services ?? [],
+        };
+
+        return section.render(data);
+      }
 
       default:
         throw new Error(
