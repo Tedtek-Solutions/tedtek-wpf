@@ -38,16 +38,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@v3
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
-          install: false
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.13.0
 
       - name: Verify runtime versions
         run: |
           node --version
           pnpm --version
+          test "$(pnpm --version)" = "11.13.0"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
