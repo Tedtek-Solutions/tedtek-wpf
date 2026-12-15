@@ -62,7 +62,7 @@ export class ProjectsService {
         },
 
         branding: {
-          logoName: dto.branding.logoName,
+          logoName: dto.branding.logoName ?? dto.business.name,
           primaryColor: dto.branding.primaryColor,
           secondaryColor: dto.branding.secondaryColor,
           font: dto.branding.font,
@@ -84,8 +84,11 @@ export class ProjectsService {
         },
 
         content: {
-          services: dto.content.services,
-          notes: dto.content.notes,
+          services: dto.content.services.map((service) => ({
+            name: service.name,
+            description: service.description,
+          })),
+          notes: dto.content.notes ?? '',
         },
 
         properties: dto.properties ?? [],

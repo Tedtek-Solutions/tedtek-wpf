@@ -4,6 +4,8 @@ export type TemplateSectionId =
   | 'features'
   | 'testimonials'
   | 'about'
+  | 'services'
+  | 'contact'
   | 'cta'
   | 'team';
 
@@ -23,9 +25,9 @@ export type WebsiteBusinessSpec = {
 };
 
 export type WebsiteContactSpec = {
-  fullName: string;
-  email: string;
-  phone: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
   whatsapp?: string;
   address?: string;
 };
@@ -52,8 +54,13 @@ export type WebsiteFeaturesSpec = {
   analytics?: boolean;
 };
 
+export type WebsiteServiceSpec = {
+  name: string;
+  description: string;
+};
+
 export type WebsiteContentSpec = {
-  services?: string[];
+  services?: WebsiteServiceSpec[];
   notes?: string;
 };
 

@@ -1,17 +1,46 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsEmail,
   IsIn,
   IsObject,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
-import { Type } from 'class-transformer';
+import {
+  Transform,
+  Type,
+  type TransformFnParams,
+} from 'class-transformer';
 
-class TemplateDto {
+function trimString({
+  value,
+}: TransformFnParams): unknown {
+  return typeof value === 'string'
+    ? value.trim()
+    : value;
+}
+
+function optionalString(
+  params: TransformFnParams,
+): unknown {
+  const value = trimString(params);
+
+  return value === '' || value === null
+    ? undefined
+    : value;
+}
+
+export class TemplateDto {
   @IsString()
   id!: string;
 
@@ -19,51 +48,93 @@ class TemplateDto {
   version!: string;
 }
 
-class BusinessDto {
+export class BusinessDto {
+  @Transform(trimString)
   @IsString()
+  @MinLength(2)
+  @MaxLength(120)
   name!: string;
 
+  @Transform(trimString)
   @IsString()
+  @MinLength(30)
+  @MaxLength(1500)
   description!: string;
 
+  @Transform(trimString)
   @IsString()
+  @MinLength(2)
+  @MaxLength(100)
   industry!: string;
 
+  @Transform(trimString)
   @IsString()
+  @MinLength(2)
+  @MaxLength(150)
   location!: string;
 }
 
-class ContactDto {
-  @IsString()
-  fullName!: string;
-
-  @IsEmail()
-  email!: string;
-
-  @IsString()
-  phone!: string;
-
+export class ContactDto {
+  @Transform(optionalString)
   @IsOptional()
   @IsString()
+  @MaxLength(120)
+  fullName?: string;
+
+  @Transform(optionalString)
+  @ValidateIf(
+    (contact: ContactDto) =>
+      contact.email !== undefined ||
+      (!contact.phone && !contact.whatsapp),
+  )
+  @IsEmail(
+    {},
+    {
+      message:
+        'Provide a valid email or another contact method.',
+    },
+  )
+  email?: string;
+
+  @Transform(optionalString)
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+[1-9]\d{7,14}$/)
+  phone?: string;
+
+  @Transform(optionalString)
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+[1-9]\d{7,14}$/)
   whatsapp?: string;
 
+  @Transform(optionalString)
   @IsOptional()
   @IsString()
+  @MaxLength(250)
   address?: string;
 }
 
-class BrandingDto {
+export class BrandingDto {
+  @Transform(optionalString)
+  @IsOptional()
   @IsString()
-  logoName!: string;
+  @MaxLength(120)
+  logoName?: string;
 
   @IsString()
+  @Matches(/^#[0-9a-fA-F]{6}$/)
   primaryColor!: string;
 
   @IsString()
+  @Matches(/^#[0-9a-fA-F]{6}$/)
   secondaryColor!: string;
 
+  @Transform(optionalString)
+  @IsOptional()
   @IsString()
-  font!: string;
+  @MaxLength(100)
+  font?: string;
 }
 
 class PageDto {
@@ -103,14 +174,36 @@ class FeaturesDto {
   analytics?: boolean;
 }
 
+export class ServiceDto {
+  @Transform(trimString)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  name!: string;
+
+  @Transform(trimString)
+  @IsString()
+  @MinLength(10)
+  @MaxLength(500)
+  description!: string;
+}
+
 class ContentDto {
   @IsArray()
-  @IsString({ each: true })
-  services!: string[];
+  @ArrayMinSize(1)
+  @ArrayMaxSize(6)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ServiceDto)
+  services!: ServiceDto[];
 
+  @Transform(optionalString)
+  @IsOptional()
   @IsString()
-  notes!: string;
+  @MaxLength(2000)
+  notes?: string;
 }
+
 
 class PropertyDto {
   @IsString()
@@ -198,6 +291,8 @@ export class TeamMemberDto {
 }
 
 export class CreateProjectDto {
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => TemplateDto)
   template!: TemplateDto;
@@ -206,45 +301,60 @@ export class CreateProjectDto {
   @IsIn(['FREE', 'STARTER', 'BUSINESS'])
   plan?: 'FREE' | 'STARTER' | 'BUSINESS';
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => BusinessDto)
   business!: BusinessDto;
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => ContactDto)
   contact!: ContactDto;
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => BrandingDto)
   branding!: BrandingDto;
 
   @IsArray()
+  @ArrayMinSize(1)
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => PageDto)
   pages!: PageDto[];
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => FeaturesDto)
   features!: FeaturesDto;
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => ContentDto)
   content!: ContentDto;
 
   @IsOptional()
   @IsArray()
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => PropertyDto)
   properties?: PropertyDto[];
-  
+
   @IsOptional()
   @IsArray()
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => TestimonialDto)
   testimonials?: TestimonialDto[];
 
   @IsOptional()
   @IsArray()
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => TeamMemberDto)
   team?: TeamMemberDto[];

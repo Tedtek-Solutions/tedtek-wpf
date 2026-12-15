@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Plan } from '@prisma/client';
-import {
+
+import type {
   TemplateSectionId,
   WebsiteSpec,
 } from './types/website-spec';
@@ -45,8 +46,19 @@ export class TemplatesService {
 
       plans: {
         FREE: ['home'],
-        STARTER: ['home', 'about', 'services', 'contact'],
-        BUSINESS: ['home', 'about', 'services', 'contact', 'blog'],
+        STARTER: [
+          'home',
+          'about',
+          'services',
+          'contact',
+        ],
+        BUSINESS: [
+          'home',
+          'about',
+          'services',
+          'contact',
+          'blog',
+        ],
       },
 
       features: [
@@ -62,6 +74,21 @@ export class TemplatesService {
           variants: ['center'],
           defaultVariant: 'center',
         },
+
+        about: {
+          variants: ['two-column'],
+          defaultVariant: 'two-column',
+        },
+
+        services: {
+          variants: ['grid'],
+          defaultVariant: 'grid',
+        },
+
+        contact: {
+          variants: ['simple'],
+          defaultVariant: 'simple',
+        },
       },
     },
 
@@ -75,8 +102,19 @@ export class TemplatesService {
 
       plans: {
         FREE: ['home'],
-        STARTER: ['home', 'about', 'properties', 'contact'],
-        BUSINESS: ['home', 'about', 'properties', 'contact', 'blog'],
+        STARTER: [
+          'home',
+          'about',
+          'properties',
+          'contact',
+        ],
+        BUSINESS: [
+          'home',
+          'about',
+          'properties',
+          'contact',
+          'blog',
+        ],
       },
 
       features: [
@@ -130,18 +168,27 @@ export class TemplatesService {
   }
 
   findOne(id: string) {
-    return this.templates.find((template) => template.id === id) ?? null;
+    return (
+      this.templates.find(
+        (template) => template.id === id,
+      ) ?? null
+    );
   }
 
   resolve(id: string, version: string) {
     return (
       this.templates.find(
-        (template) => template.id === id && template.version === version,
+        (template) =>
+          template.id === id &&
+          template.version === version,
       ) ?? null
     );
   }
 
-  maxPagesForPlan(template: TemplateDefinition, plan: Plan) {
+  maxPagesForPlan(
+    template: TemplateDefinition,
+    plan: Plan,
+  ) {
     return template.plans[plan].length;
   }
 
@@ -170,13 +217,17 @@ export class TemplatesService {
     template: TemplateDefinition,
     section: TemplateSectionId,
   ) {
-    return template.sections[section]?.defaultVariant ?? null;
+    return (
+      template.sections[section]?.defaultVariant ?? null
+    );
   }
 
   buildDefaultWebsiteSpec(
     template: TemplateDefinition,
   ): WebsiteSpec {
-    const homepage = Object.entries(template.sections).reduce(
+    const homepage = Object.entries(
+      template.sections,
+    ).reduce(
       (sections, [sectionId, definition]) => {
         if (!definition) {
           return sections;
@@ -205,11 +256,7 @@ export class TemplatesService {
         location: '',
       },
 
-      contact: {
-        fullName: '',
-        email: '',
-        phone: '',
-      },
+      contact: {},
 
       branding: {
         logoName: '',
