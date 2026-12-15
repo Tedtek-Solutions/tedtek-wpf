@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
-import { SiteSection } from './site-section.interface';
+import type { SiteSection } from './site-section.interface';
+
+import { escapeHtml } from '../utils/escape-html';
 
 export type AboutSectionData = {
   businessName: string;
@@ -15,7 +17,8 @@ export class AboutSection
   readonly id = 'about';
 
   render(data: AboutSectionData): string {
-    return `<!-- wp:group {"align":"full","backgroundColor":"surface","style":{"spacing":{"padding":{"top":"5rem","bottom":"5rem","left":"1.5rem","right":"1.5rem"}}}} -->
+    return `
+<!-- wp:group {"align":"full","backgroundColor":"surface","style":{"spacing":{"padding":{"top":"5rem","bottom":"5rem","left":"1.5rem","right":"1.5rem"}}}} -->
 <div class="wp-block-group alignfull has-surface-background-color has-background" style="padding-top:5rem;padding-right:1.5rem;padding-bottom:5rem;padding-left:1.5rem">
 
   <!-- wp:columns {"align":"wide","verticalAlignment":"center"} -->
@@ -32,7 +35,7 @@ export class AboutSection
 
       <!-- wp:heading {"level":2,"fontSize":"x-large"} -->
       <h2 class="wp-block-heading has-x-large-font-size">
-        About ${data.businessName}
+        About ${escapeHtml(data.businessName)}
       </h2>
       <!-- /wp:heading -->
 
@@ -44,17 +47,11 @@ export class AboutSection
 
       <!-- wp:paragraph -->
       <p>
-        ${data.description}
+        ${escapeHtml(data.description)}
       </p>
       <!-- /wp:paragraph -->
 
-      <!-- wp:paragraph {"textColor":"muted"} -->
-      <p class="has-muted-color has-text-color">
-        Based in ${data.location}, ${data.businessName} is committed
-        to providing excellent service and helping clients make
-        confident property decisions.
-      </p>
-      <!-- /wp:paragraph -->
+      ${this.renderLocation(data.location)}
 
     </div>
     <!-- /wp:column -->
@@ -63,6 +60,21 @@ export class AboutSection
   <!-- /wp:columns -->
 
 </div>
-<!-- /wp:group -->`;
+<!-- /wp:group -->`.trim();
+  }
+
+  private renderLocation(location: string): string {
+    const normalizedLocation = location.trim();
+
+    if (!normalizedLocation) {
+      return '';
+    }
+
+    return `
+<!-- wp:paragraph {"textColor":"muted"} -->
+<p class="has-muted-color has-text-color">
+  <strong>Location:</strong> ${escapeHtml(normalizedLocation)}
+</p>
+<!-- /wp:paragraph -->`.trim();
   }
 }

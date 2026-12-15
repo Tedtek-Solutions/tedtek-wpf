@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 
-import { SiteSection } from './site-section.interface';
+import type { SiteSection } from './site-section.interface';
+
+import { escapeHtml } from '../utils/escape-html';
 
 export type HeroSectionData = {
   title: string;
   description: string;
   buttonText?: string;
+  buttonHref?: '#contact';
 };
 
 @Injectable()
@@ -15,10 +18,8 @@ export class HeroSection
   readonly id = 'hero';
 
   render(data: HeroSectionData): string {
-    const buttonText =
-      data.buttonText ?? 'Get Started';
-
-    return `<!-- wp:cover {"overlayColor":"primary-dark","minHeight":560,"minHeightUnit":"px","align":"full","style":{"spacing":{"padding":{"top":"5rem","bottom":"5rem","left":"1.5rem","right":"1.5rem"}}}} -->
+    return `
+<!-- wp:cover {"overlayColor":"primary-dark","minHeight":560,"minHeightUnit":"px","align":"full","style":{"spacing":{"padding":{"top":"5rem","bottom":"5rem","left":"1.5rem","right":"1.5rem"}}}} -->
 <div class="wp-block-cover alignfull" style="min-height:560px;padding-top:5rem;padding-right:1.5rem;padding-bottom:5rem;padding-left:1.5rem">
 
   <span
@@ -33,35 +34,55 @@ export class HeroSection
 
       <!-- wp:heading {"level":1,"fontSize":"xx-large","textColor":"background"} -->
       <h1 class="wp-block-heading has-background-color has-text-color has-xx-large-font-size">
-        ${data.title}
+        ${escapeHtml(data.title)}
       </h1>
       <!-- /wp:heading -->
 
       <!-- wp:paragraph {"fontSize":"large","textColor":"background"} -->
       <p class="has-background-color has-text-color has-large-font-size">
-        ${data.description}
+        ${escapeHtml(data.description)}
       </p>
       <!-- /wp:paragraph -->
 
-      <!-- wp:buttons -->
-      <div class="wp-block-buttons">
-
-        <!-- wp:button {"backgroundColor":"secondary","textColor":"background"} -->
-        <div class="wp-block-button">
-          <a class="wp-block-button__link has-background-color has-secondary-background-color has-text-color wp-element-button">
-            ${buttonText}
-          </a>
-        </div>
-        <!-- /wp:button -->
-
-      </div>
-      <!-- /wp:buttons -->
+      ${this.renderButton(data)}
 
     </div>
     <!-- /wp:group -->
 
   </div>
+
 </div>
-<!-- /wp:cover -->`;
+<!-- /wp:cover -->`.trim();
+  }
+
+  private renderButton(
+    data: HeroSectionData,
+  ): string {
+    if (data.buttonHref !== '#contact') {
+      return '';
+    }
+
+    const buttonText =
+      data.buttonText?.trim() || 'Get in touch';
+
+    return `
+<!-- wp:buttons -->
+<div class="wp-block-buttons">
+
+  <!-- wp:button {"backgroundColor":"secondary","textColor":"background"} -->
+  <div class="wp-block-button">
+
+    <a
+      href="#contact"
+      class="wp-block-button__link has-background-color has-secondary-background-color has-text-color wp-element-button"
+    >
+      ${escapeHtml(buttonText)}
+    </a>
+
+  </div>
+  <!-- /wp:button -->
+
+</div>
+<!-- /wp:buttons -->`.trim();
   }
 }

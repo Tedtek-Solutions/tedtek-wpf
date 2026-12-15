@@ -1,12 +1,32 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+} from '@nestjs/common';
+
 import { GenerationService } from './generation.service';
+import { PreviewService } from './preview/preview.service';
+
+import { GeneratePreviewDto } from './dto/generate-preview.dto';
 
 @Controller('generation')
 export class GenerationController {
-  constructor(private readonly generationService: GenerationService) {}
+  constructor(
+    private readonly generationService: GenerationService,
+    private readonly previewService: PreviewService,
+  ) {}
 
   @Get('health')
   health() {
     return this.generationService.health();
+  }
+
+  @Post('preview')
+  @HttpCode(HttpStatus.OK)
+  generatePreview(@Body() dto: GeneratePreviewDto) {
+    return this.previewService.generate(dto);
   }
 }

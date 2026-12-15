@@ -1,0 +1,35 @@
+{
+  "template": {
+    "id": "business-modern",
+    "version": "1.0.0"
+  },
+  "offerSlug": "get-online",
+  "business": {
+    "name": "Acme Solutions",
+    "industry": "Professional Services",
+    "location": "Lagos, Nigeria",
+    "description": "We provide professional consulting and technology solutions to help growing businesses."
+  },
+  "contact": {
+    "email": "hello@example.com",
+    "whatsapp": "+2348012345678"
+  },
+  "branding": {
+    "primaryColor": "#2563eb",
+    "secondaryColor": "#0b1120"
+  },
+  "services": [
+    {
+      "name": "Business Consulting",
+      "description": "Professional advisory services for growing businesses."
+    },
+    {
+      "name": "Web Development",
+      "description": "Modern responsive websites tailored to your business."
+    },
+    {
+      "name": "Digital Marketing",
+      "description": "Effective digital strategies to attract new customers."
+    }
+  ]
+}

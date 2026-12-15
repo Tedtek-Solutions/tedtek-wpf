@@ -14,6 +14,9 @@ import { BUSINESS_MODERN_TEMPLATE } from '../templates/business-modern.template'
 import type { HeroSectionData } from '../sections/hero.section';
 import type { AboutSectionData } from '../sections/about.section';
 import type { ServicesSectionData } from '../sections/services.section';
+import type { ContactSectionData } from '../sections/contact.section';
+
+import { getContactLinks } from '../utils/contact-links';
 
 @Injectable()
 export class BusinessGenerator implements SiteGenerator {
@@ -32,6 +35,7 @@ export class BusinessGenerator implements SiteGenerator {
       title: page.title,
       slug: page.slug,
       enabled: page.enabled ?? true,
+
       content:
         page.key === 'home'
           ? this.generateHomePage(spec)
@@ -57,10 +61,20 @@ export class BusinessGenerator implements SiteGenerator {
 
     switch (sectionId) {
       case 'hero': {
+        const hasContactMethods =
+          getContactLinks(spec.contact).length > 0;
+
         const data: HeroSectionData = {
           title: spec.business.name,
-          description: spec.business.description ?? '',
+
+          description:
+            spec.business.description ?? '',
+
           buttonText: 'Contact Us',
+
+          buttonHref: hasContactMethods
+            ? '#contact'
+            : undefined,
         };
 
         return section.render(data);
@@ -69,8 +83,12 @@ export class BusinessGenerator implements SiteGenerator {
       case 'about': {
         const data: AboutSectionData = {
           businessName: spec.business.name,
-          location: spec.business.location ?? '',
-          description: spec.business.description ?? '',
+
+          location:
+            spec.business.location ?? '',
+
+          description:
+            spec.business.description ?? '',
         };
 
         return section.render(data);
@@ -79,6 +97,15 @@ export class BusinessGenerator implements SiteGenerator {
       case 'services': {
         const data: ServicesSectionData = {
           services: spec.content.services ?? [],
+        };
+
+        return section.render(data);
+      }
+
+      case 'contact': {
+        const data: ContactSectionData = {
+          businessName: spec.business.name,
+          contact: spec.contact,
         };
 
         return section.render(data);
