@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './common/prisma/prisma.module';
-import { ProjectsModule } from './projects/projects.module';
+import { HealthModule } from './health/health.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { TemplatesModule } from './templates/templates.module';
 import { GenerationModule } from './generation/generation.module';
@@ -14,7 +14,9 @@ import { WebsiteDraftsModule } from './website-drafts/website-drafts.module';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     AuthModule,
-    ProjectsModule,
+    // Legacy project routes remain unmounted until authorization and
+    // verified-payment provisioning are implemented.
+    HealthModule,
     CatalogModule,
     TemplatesModule,
     GenerationModule,
