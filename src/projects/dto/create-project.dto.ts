@@ -42,9 +42,11 @@ function optionalString(
 
 export class TemplateDto {
   @IsString()
+  @MaxLength(120)
   id!: string;
 
   @IsString()
+  @MaxLength(32)
   version!: string;
 }
 
@@ -94,6 +96,7 @@ export class ContactDto {
         'Provide a valid email or another contact method.',
     },
   )
+  @MaxLength(254)
   email?: string;
 
   @Transform(optionalString)

@@ -76,7 +76,13 @@ The legacy project routes are intentionally not mounted in the application (incl
 
 Use `GET /v1/health` as the deployment readiness probe. It returns 200 only when a lightweight database query succeeds and 503 if the query fails, without exposing database error details. It checks database connectivity, not migration completeness, WordPress or payment readiness. The older generation health endpoint is not a deployment readiness probe.
 
-For protected staging, configure `DATABASE_URL` through the hosting provider's secret settings, run `pnpm exec prisma migrate deploy` against the dedicated staging database, and start with `pnpm start:prod` after a successful build. Do not configure real WordPress publishing credentials or expose unfinished workflows publicly. Preview and authentication abuse controls and staging acceptance are still required before launch.
+For protected staging, configure `DATABASE_URL` through the hosting provider's secret settings, run `pnpm exec prisma migrate deploy` against the dedicated staging database, and start with `pnpm start:prod` after a successful build. Do not configure real WordPress publishing credentials or expose unfinished workflows publicly. Staging acceptance and production-grade abuse controls are still required before launch.
+
+### Pilot request limits
+
+The API accepts JSON bodies up to 64 KiB (compressed bodies are rejected). During the single-instance pilot, aggregate fixed-window budgets limit login to 10 requests per 10 seconds, registration to 5 per 10 seconds, and preview to 20 per 10 seconds. Login also allows 8 requests per normalized email per 15 minutes; registration allows 3. All attempts count, including invalid and successful requests. Rejected requests return HTTP 429, a Retry-After header and no-store caching. Health, catalog, templates and authenticated draft routes do not consume these budgets.
+
+The budget is deliberately per process and does not trust caller-supplied forwarding headers, which may be spoofed or represent a shared Next.js proxy. It resets on process restart and can throttle multiple legitimate users together; an attacker can consume the shared budget or the budget for a targeted email. Before scaling publicly, replace it with distributed, proxy-aware abuse controls, verified client identity at the ingress/BFF, and monitoring. These limits are not a substitute for protected staging.
 
 ## Legacy example project request (disabled)
 

@@ -12,6 +12,8 @@ import { PreviewService } from './preview/preview.service';
 
 import { GeneratePreviewDto } from './dto/generate-preview.dto';
 
+import { PublicRequestLimit } from '../common/request-safety/public-request-limit.guard';
+
 @Controller('generation')
 export class GenerationController {
   constructor(
@@ -24,6 +26,7 @@ export class GenerationController {
     return this.generationService.health();
   }
 
+  @PublicRequestLimit('preview')
   @Post('preview')
   @HttpCode(HttpStatus.OK)
   generatePreview(@Body() dto: GeneratePreviewDto) {
