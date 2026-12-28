@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -9,6 +10,8 @@ import { WordpressModule } from './wordpress/wordpress.module';
 import { AuthModule } from './auth/auth.module';
 import { WebsiteDraftsModule } from './website-drafts/website-drafts.module';
 import { PublishingModule } from './publishing/publishing.module';
+import { PublicRequestLimiter } from './common/request-safety/public-request-limiter';
+import { PublicRequestLimitGuard } from './common/request-safety/public-request-limit.guard';
 
 @Module({
   imports: [
@@ -24,6 +27,10 @@ import { PublishingModule } from './publishing/publishing.module';
     WordpressModule,
     WebsiteDraftsModule,
     PublishingModule,
+  ],
+  providers: [
+    PublicRequestLimiter,
+    { provide: APP_GUARD, useClass: PublicRequestLimitGuard },
   ],
 })
 export class AppModule {}
