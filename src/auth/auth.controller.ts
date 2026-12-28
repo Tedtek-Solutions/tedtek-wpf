@@ -34,12 +34,15 @@ import type {
   AuthenticatedCustomer,
 } from './types/authenticated-customer';
 
+import { PublicRequestLimit } from '../common/request-safety/public-request-limit.guard';
+
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
   ) {}
 
+  @PublicRequestLimit('register')
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @Header('Cache-Control', 'no-store')
@@ -60,6 +63,7 @@ export class AuthController {
     };
   }
 
+  @PublicRequestLimit('login')
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
