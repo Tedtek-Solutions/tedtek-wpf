@@ -24,7 +24,10 @@ export class PreviewService {
     private readonly previewRenderer: PreviewRenderer,
   ) {}
 
-  generate(dto: GeneratePreviewDto) {
+  generate(
+    dto: GeneratePreviewDto,
+    mode: 'preview' | 'published' = 'preview',
+  ) {
     if (dto.offerSlug !== 'get-online') {
       throw new BadRequestException(
         'This package is not available for preview.',
@@ -81,6 +84,7 @@ export class PreviewService {
     const html = this.previewRenderer.render(
       spec,
       homepage,
+      mode,
     );
 
     return {

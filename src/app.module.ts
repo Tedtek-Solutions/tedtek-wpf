@@ -9,6 +9,7 @@ import { GenerationModule } from './generation/generation.module';
 import { WordpressModule } from './wordpress/wordpress.module';
 import { AuthModule } from './auth/auth.module';
 import { WebsiteDraftsModule } from './website-drafts/website-drafts.module';
+import { PublishingModule } from './publishing/publishing.module';
 import { PublicRequestLimiter } from './common/request-safety/public-request-limiter';
 import { PublicRequestLimitGuard } from './common/request-safety/public-request-limit.guard';
 
@@ -25,6 +26,7 @@ import { PublicRequestLimitGuard } from './common/request-safety/public-request-
     GenerationModule,
     WordpressModule,
     WebsiteDraftsModule,
+    PublishingModule,
   ],
   providers: [
     PublicRequestLimiter,
