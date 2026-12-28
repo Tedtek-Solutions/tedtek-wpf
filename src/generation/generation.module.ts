@@ -51,6 +51,6 @@ import { PreviewRenderer } from './preview/preview.renderer';
     ContactSection,
   ],
 
-  exports: [GenerationService],
+  exports: [GenerationService, PreviewService],
 })
 export class GenerationModule {}

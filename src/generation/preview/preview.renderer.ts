@@ -16,6 +16,7 @@ export class PreviewRenderer {
   render(
     spec: WebsiteSpec,
     page: GeneratedPage,
+    mode: 'preview' | 'published' = 'preview',
   ): string {
     const primary = resolveBrandColor(
       spec.branding.primaryColor,
@@ -52,7 +53,7 @@ export class PreviewRenderer {
     content="width=device-width, initial-scale=1.0"
   >
 
-  <meta name="robots" content="noindex,nofollow">
+  <meta name="robots" content="${mode === 'published' ? 'index,follow' : 'noindex,nofollow'}">
 
   <meta
     http-equiv="Content-Security-Policy"

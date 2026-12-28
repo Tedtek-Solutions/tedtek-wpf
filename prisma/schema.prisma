@@ -28,6 +28,11 @@ enum AddonType {
   FEATURE
 }
 
+enum PublicationStatus {
+  UNPUBLISHED
+  PUBLISHED
+}
+
 model Customer {
   id              String    @id @default(cuid())
   firstName       String
@@ -66,9 +71,27 @@ model WebsiteDraft {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer    Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  publication PublishedWebsite?
 
   @@index([customerId, updatedAt])
+}
+
+model PublishedWebsite {
+  id              String            @id @default(cuid())
+  websiteDraftId  String            @unique
+  slug            String            @unique
+  status          PublicationStatus @default(UNPUBLISHED)
+  html            String            @db.Text
+  templateId      String
+  templateVersion String
+  publishedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  websiteDraft WebsiteDraft @relation(fields: [websiteDraftId], references: [id], onDelete: Restrict)
+
+  @@index([status])
 }
 
 model Project {

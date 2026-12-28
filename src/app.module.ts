@@ -8,6 +8,7 @@ import { GenerationModule } from './generation/generation.module';
 import { WordpressModule } from './wordpress/wordpress.module';
 import { AuthModule } from './auth/auth.module';
 import { WebsiteDraftsModule } from './website-drafts/website-drafts.module';
+import { PublishingModule } from './publishing/publishing.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { WebsiteDraftsModule } from './website-drafts/website-drafts.module';
     GenerationModule,
     WordpressModule,
     WebsiteDraftsModule,
+    PublishingModule,
   ],
 })
 export class AppModule {}

@@ -22,6 +22,8 @@ import type {
   ListWebsiteDraftsDto,
 } from './dto/list-website-drafts.dto';
 
+import { ConflictException } from '@nestjs/common';
+
 const websiteDraftSelect = {
   id: true,
   offerSlug: true,
@@ -166,6 +168,15 @@ export class WebsiteDraftsService {
         },
       });
     } catch (error: unknown) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'This website has an associated publication and cannot be deleted.',
+        );
+      }
+      
       this.handleMutationError(error);
     }
   }
