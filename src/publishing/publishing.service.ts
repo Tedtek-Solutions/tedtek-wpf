@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -68,6 +69,12 @@ export class PublishingService {
               },
 
               include: {
+                customer: {
+                  select: {
+                    emailVerifiedAt: true,
+                  },
+                },
+
                 publication: {
                   select: {
                     slug: true,
@@ -80,6 +87,19 @@ export class PublishingService {
               throw new NotFoundException(
                 'Website draft not found.',
               );
+            }
+
+            if (
+              process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH ===
+                'true' &&
+              !draft.customer.emailVerifiedAt
+            ) {
+              throw new ForbiddenException({
+                statusCode: 403,
+                code: 'EMAIL_VERIFICATION_REQUIRED',
+                message:
+                  'Please verify your email address before publishing your website.',
+              });
             }
 
             if (
