@@ -24,6 +24,17 @@ import { SessionService } from '../src/auth/services/session.service';
 describe('Publishing API', () => {
   let app: INestApplication;
 
+  const flag = 'REQUIRE_VERIFIED_EMAIL_TO_PUBLISH';
+  const originalFlag = process.env[flag];
+
+  afterEach(() => {
+    if (originalFlag === undefined) {
+      delete process.env[flag];
+    } else {
+      process.env[flag] = originalFlag;
+    }
+  });
+
   const endpoint = '/v1/website-drafts/draft-1';
 
   const authorization =
@@ -47,6 +58,7 @@ describe('Publishing API', () => {
   const draft = {
     id: 'draft-1',
     customerId: customer.id,
+    customer: { emailVerifiedAt: new Date() },
     offerSlug: input.offerSlug,
     templateId: input.template.id,
     templateVersion: input.template.version,
@@ -145,6 +157,7 @@ describe('Publishing API', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    process.env[flag] = 'true';
 
     sessionMock.authenticate.mockResolvedValue({
       sessionId: 'session-1',
@@ -195,7 +208,7 @@ describe('Publishing API', () => {
         .expect(401);
     });
 
-    it('publishes an owned website draft', async () => {
+    it('publishes when the database confirms verification despite a stale session', async () => {
       const response = await request(app.getHttpServer())
         .post(`${endpoint}/publish`)
         .set('Authorization', authorization)
@@ -214,6 +227,9 @@ describe('Publishing API', () => {
         tx.websiteDraft.findUnique,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
+          include: expect.objectContaining({
+            customer: { select: { emailVerifiedAt: true } },
+          }),
           where: {
             id: 'draft-1',
             customerId: 'customer-1',
@@ -241,6 +257,62 @@ describe('Publishing API', () => {
         }),
       );
     });
+
+    it.each([
+      { action: 'publish', existing: null },
+      { action: 'republish', existing: { slug: publication.slug } },
+    ])('blocks $action when the database email is unverified', async ({ existing }) => {
+      // Even a stale verified session must not override current database state.
+      sessionMock.authenticate.mockResolvedValueOnce({
+        sessionId: 'session-1',
+        customer: { ...customer, emailVerifiedAt: new Date() },
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+
+      tx.websiteDraft.findUnique.mockResolvedValueOnce({
+        ...draft,
+        customer: { emailVerifiedAt: null },
+        publication: existing,
+      });
+
+      const response = await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({ slug: publication.slug })
+        .expect(403);
+
+      expect(response.body).toMatchObject({
+        statusCode: 403,
+        code: 'EMAIL_VERIFICATION_REQUIRED',
+      });
+      expect(previewMock.generate).not.toHaveBeenCalled();
+      expect(tx.publishedWebsite.upsert).not.toHaveBeenCalled();
+      expect(tx.publishedWebsite.update).not.toHaveBeenCalled();
+    });
+
+    it.each(['false', 'unset'])(
+      'allows unverified publishing during rollout with the flag %s',
+      async (setting) => {
+        if (setting === 'unset') {
+          delete process.env[flag];
+        } else {
+          process.env[flag] = setting;
+        }
+
+        tx.websiteDraft.findUnique.mockResolvedValueOnce({
+          ...draft,
+          customer: { emailVerifiedAt: null },
+        });
+
+        await request(app.getHttpServer())
+          .post(`${endpoint}/publish`)
+          .set('Authorization', authorization)
+          .send({ slug: publication.slug })
+          .expect(200);
+
+        expect(tx.publishedWebsite.upsert).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('rejects reserved subdomains', async () => {
       await request(app.getHttpServer())
@@ -331,7 +403,7 @@ describe('Publishing API', () => {
         .expect(409);
     });
 
-    it('retrieves publication metadata', async () => {
+    it('allows an unverified owner to retrieve publication metadata', async () => {
       tx.websiteDraft.findUnique.mockResolvedValue({
         publication,
       });
@@ -345,7 +417,7 @@ describe('Publishing API', () => {
       expect(response.body.data).not.toHaveProperty('html');
     });
 
-    it('unpublishes an owned website', async () => {
+    it('allows an unverified owner to unpublish', async () => {
       tx.publishedWebsite.update.mockResolvedValue({
         ...publication,
         status: PublicationStatus.UNPUBLISHED,

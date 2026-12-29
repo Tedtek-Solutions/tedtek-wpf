@@ -5,8 +5,20 @@ import {
 } from '../customers/customers.module';
 
 import {
+  EmailModule,
+} from '../common/email/email.module';
+
+import {
+  RequestSafetyModule,
+} from '../common/request-safety/request-safety.module';
+
+import {
   AuthController,
 } from './auth.controller';
+
+import {
+  EmailVerificationController,
+} from './email-verification.controller';
 
 import {
   AuthService,
@@ -21,22 +33,30 @@ import {
 } from './services/session.service';
 
 import {
+  EmailVerificationService,
+} from './services/email-verification.service';
+
+import {
   AuthGuard,
 } from './guards/auth.guard';
 
 @Module({
   imports: [
     CustomersModule,
+    EmailModule,
+    RequestSafetyModule,
   ],
 
   controllers: [
     AuthController,
+    EmailVerificationController,
   ],
 
   providers: [
     AuthService,
     PasswordService,
     SessionService,
+    EmailVerificationService,
     AuthGuard,
   ],
 
@@ -44,6 +64,7 @@ import {
     AuthService,
     PasswordService,
     SessionService,
+    EmailVerificationService,
     AuthGuard,
   ],
 })
