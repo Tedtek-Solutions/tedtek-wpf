@@ -7,7 +7,9 @@ export type PublicRequestPolicy =
   | 'register'
   | 'preview'
   | 'requestEmailVerification'
-  | 'verifyEmail';
+  | 'verifyEmail'
+  | 'forgotPassword'
+  | 'resetPassword';
 
 interface WindowBudget {
   max: number;
@@ -47,6 +49,16 @@ const ROUTE_BUDGETS: Record<
     max: 30,
     durationMs: 60_000,
   },
+
+  forgotPassword: {
+    max: 20,
+    durationMs: 60_000,
+  },
+
+  resetPassword: {
+    max: 30,
+    durationMs: 60_000,
+  },
 };
 
 const EMAIL_BUDGETS: Partial<
@@ -58,6 +70,11 @@ const EMAIL_BUDGETS: Partial<
   },
 
   register: {
+    max: 3,
+    durationMs: 15 * 60_000,
+  },
+
+  forgotPassword: {
     max: 3,
     durationMs: 15 * 60_000,
   },

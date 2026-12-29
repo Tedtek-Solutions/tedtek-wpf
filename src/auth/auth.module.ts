@@ -40,6 +40,13 @@ import {
   AuthGuard,
 } from './guards/auth.guard';
 
+import {
+  PasswordRecoveryController,
+} from './password-recovery.controller';
+
+import {
+  PasswordResetService,
+} from './services/password-reset.service';
 @Module({
   imports: [
     CustomersModule,
@@ -50,6 +57,7 @@ import {
   controllers: [
     AuthController,
     EmailVerificationController,
+    PasswordRecoveryController,
   ],
 
   providers: [
@@ -57,6 +65,7 @@ import {
     PasswordService,
     SessionService,
     EmailVerificationService,
+    PasswordResetService,
     AuthGuard,
   ],
 
@@ -65,6 +74,7 @@ import {
     PasswordService,
     SessionService,
     EmailVerificationService,
+    PasswordResetService,
     AuthGuard,
   ],
 })

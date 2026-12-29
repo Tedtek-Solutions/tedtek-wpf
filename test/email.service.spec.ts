@@ -160,4 +160,195 @@ describe('EmailService', () => {
       ServiceUnavailableException,
     );
   });
+
+  describe('password recovery', () => {
+    it('sends a password reset email', async () => {
+      await expect(
+        service.sendPasswordResetEmail({
+          email,
+          token,
+        }),
+      ).resolves.toEqual({
+        messageId: 'message-1',
+      });
+
+      expect(provider.send).toHaveBeenCalledWith({
+        to: email,
+
+        subject:
+          'Reset your password | Tedtek Solutions',
+
+        html: expect.any(String),
+        text: expect.any(String),
+      });
+    });
+
+    it('includes the reset link in both email formats', async () => {
+      await service.sendPasswordResetEmail({
+        email,
+        token,
+      });
+
+      const expectedUrl =
+        `https://tedtek.com.ng/reset-password#token=${token}`;
+
+      expect(provider.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          html: expect.stringContaining(
+            expectedUrl,
+          ),
+
+          text: expect.stringContaining(
+            expectedUrl,
+          ),
+        }),
+      );
+    });
+
+    it('includes the password reset expiration notice', async () => {
+      await service.sendPasswordResetEmail({
+        email,
+        token,
+      });
+
+      expect(provider.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          html: expect.stringContaining(
+            '30 minutes',
+          ),
+
+          text: expect.stringContaining(
+            '30 minutes',
+          ),
+        }),
+      );
+    });
+
+    it('supports local password recovery during development', async () => {
+      service = createService(
+        'http://localhost:3000',
+        'development',
+      );
+
+      await service.sendPasswordResetEmail({
+        email,
+        token,
+      });
+
+      expect(provider.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text: expect.stringContaining(
+            `http://localhost:3000/reset-password#token=${token}`,
+          ),
+        }),
+      );
+    });
+
+    it('rejects insecure production reset URLs', async () => {
+      service = createService(
+        'http://tedtek.com.ng',
+      );
+
+      await expect(
+        service.sendPasswordResetEmail({
+          email,
+          token,
+        }),
+      ).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(
+        provider.send,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('does not place reset tokens in query parameters', async () => {
+      await service.sendPasswordResetEmail({
+        email,
+        token,
+      });
+
+      const message =
+        provider.send.mock.calls[0][0];
+
+      expect(message.html).not.toContain(
+        '?token=',
+      );
+
+      expect(message.text).not.toContain(
+        '?token=',
+      );
+    });
+
+    it('propagates reset email delivery failures', async () => {
+      provider.send.mockRejectedValueOnce(
+        new ServiceUnavailableException(),
+      );
+
+      await expect(
+        service.sendPasswordResetEmail({
+          email,
+          token,
+        }),
+      ).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('sends a password changed notification', async () => {
+      await expect(
+        service.sendPasswordChangedEmail({
+          email,
+        }),
+      ).resolves.toEqual({
+        messageId: 'message-1',
+      });
+
+      expect(provider.send).toHaveBeenCalledWith({
+        to: email,
+
+        subject:
+          'Your password has been changed | Tedtek Solutions',
+
+        html: expect.any(String),
+        text: expect.any(String),
+      });
+    });
+
+    it('does not include reset tokens in security notifications', async () => {
+      await service.sendPasswordChangedEmail({
+        email,
+      });
+
+      const message =
+        provider.send.mock.calls[0][0];
+
+      expect(message.html).not.toContain(
+        '#token=',
+      );
+
+      expect(message.text).not.toContain(
+        '#token=',
+      );
+    });
+
+    it('includes the account recovery link in security notifications', async () => {
+      await service.sendPasswordChangedEmail({
+        email,
+      });
+
+      expect(provider.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          html: expect.stringContaining(
+            'https://tedtek.com.ng/forgot-password',
+          ),
+
+          text: expect.stringContaining(
+            'https://tedtek.com.ng/forgot-password',
+          ),
+        }),
+      );
+    });
+  });
 });
