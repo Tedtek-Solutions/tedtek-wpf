@@ -19,12 +19,34 @@ import type {
 
 import {
   verifyEmailTemplate,
+  type EmailTemplate,
 } from './templates/verify-email.template';
+
+import {
+  resetPasswordTemplate,
+} from './templates/reset-password.template';
+
+import {
+  passwordChangedTemplate,
+} from './templates/password-changed.template';
 
 export interface SendVerificationEmailInput {
   email: string;
   token: string;
 }
+
+export interface SendPasswordResetEmailInput {
+  email: string;
+  token: string;
+}
+
+export interface SendPasswordChangedEmailInput {
+  email: string;
+}
+
+type EmailActionPath =
+  | '/verify-email'
+  | '/reset-password';
 
 @Injectable()
 export class EmailService {
@@ -40,12 +62,50 @@ export class EmailService {
     token,
   }: SendVerificationEmailInput): Promise<EmailDeliveryResult> {
     const verificationUrl =
-      this.buildVerificationUrl(token);
+      this.buildActionUrl(
+        '/verify-email',
+        token,
+      );
 
-    const template = verifyEmailTemplate({
-      verificationUrl,
-    });
+    return this.sendTemplate(
+      email,
+      verifyEmailTemplate({
+        verificationUrl,
+      }),
+    );
+  }
 
+  async sendPasswordResetEmail({
+    email,
+    token,
+  }: SendPasswordResetEmailInput): Promise<EmailDeliveryResult> {
+    const resetUrl =
+      this.buildActionUrl(
+        '/reset-password',
+        token,
+      );
+
+    return this.sendTemplate(
+      email,
+      resetPasswordTemplate({
+        resetUrl,
+      }),
+    );
+  }
+
+  async sendPasswordChangedEmail({
+    email,
+  }: SendPasswordChangedEmailInput): Promise<EmailDeliveryResult> {
+    return this.sendTemplate(
+      email,
+      passwordChangedTemplate(),
+    );
+  }
+
+  private sendTemplate(
+    email: string,
+    template: EmailTemplate,
+  ): Promise<EmailDeliveryResult> {
     return this.provider.send({
       to: email,
       subject: template.subject,
@@ -54,7 +114,8 @@ export class EmailService {
     });
   }
 
-  private buildVerificationUrl(
+  private buildActionUrl(
+    path: EmailActionPath,
     token: string,
   ): string {
     const appUrl = this.config
@@ -62,7 +123,7 @@ export class EmailService {
       ?.trim();
 
     if (!appUrl) {
-      throw this.configurationError();
+      throw this.configurationError(path);
     }
 
     let base: URL;
@@ -70,7 +131,7 @@ export class EmailService {
     try {
       base = new URL(appUrl);
     } catch {
-      throw this.configurationError();
+      throw this.configurationError(path);
     }
 
     const environment =
@@ -93,10 +154,10 @@ export class EmailService {
       base.hash ||
       base.pathname !== '/'
     ) {
-      throw this.configurationError();
+      throw this.configurationError(path);
     }
 
-    const url = new URL('/verify-email', base);
+    const url = new URL(path, base);
 
     url.hash = new URLSearchParams({
       token,
@@ -105,9 +166,13 @@ export class EmailService {
     return url.toString();
   }
 
-  private configurationError() {
+  private configurationError(
+    path: EmailActionPath,
+  ) {
     return new ServiceUnavailableException(
-      'Email verification is temporarily unavailable.',
+      path === '/verify-email'
+        ? 'Email verification is temporarily unavailable.'
+        : 'Password recovery is temporarily unavailable.',
     );
   }
 }
