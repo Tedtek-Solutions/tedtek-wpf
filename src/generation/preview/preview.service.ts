@@ -27,6 +27,9 @@ export class PreviewService {
   generate(
     dto: GeneratePreviewDto,
     mode: 'preview' | 'published' = 'preview',
+    options: {
+      removeTedtekBranding?: boolean;
+    } = {},
   ) {
     if (dto.offerSlug !== 'get-online') {
       throw new BadRequestException(
@@ -85,6 +88,7 @@ export class PreviewService {
       spec,
       homepage,
       mode,
+      options,
     );
 
     return {
