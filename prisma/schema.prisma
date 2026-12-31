@@ -22,6 +22,26 @@ enum Plan {
   BUSINESS
 }
 
+enum WebsiteTier {
+  FREE
+  GET_ONLINE
+  BUSINESS_PRO
+  BUSINESS_GROWTH
+}
+
+enum EntitlementSource {
+  PAYMENT
+  MANUAL
+  MIGRATION
+}
+
+enum EntitlementStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+  EXPIRED
+}
+
 enum AddonType {
   PAGE
   DOMAIN
@@ -101,8 +121,9 @@ model WebsiteDraft {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  customer    Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer    Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
   publication PublishedWebsite?
+  entitlement WebsiteEntitlement?
 
   @@index([customerId, updatedAt])
 }
@@ -122,6 +143,24 @@ model PublishedWebsite {
   websiteDraft WebsiteDraft @relation(fields: [websiteDraftId], references: [id], onDelete: Restrict)
 
   @@index([status])
+}
+
+model WebsiteEntitlement {
+  id             String            @id @default(cuid())
+  websiteDraftId String            @unique
+  tier           WebsiteTier
+  status         EntitlementStatus @default(ACTIVE)
+  source         EntitlementSource
+  startsAt       DateTime          @default(now())
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  websiteDraft WebsiteDraft @relation(fields: [websiteDraftId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([tier])
 }
 
 model Project {

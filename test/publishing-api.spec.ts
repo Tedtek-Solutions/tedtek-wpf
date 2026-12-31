@@ -4,7 +4,12 @@ import {
 } from '@nestjs/common';
 
 import { Test } from '@nestjs/testing';
-import { Prisma, PublicationStatus } from '@prisma/client';
+import {
+  Prisma,
+  PublicationStatus,
+  EntitlementStatus,
+  WebsiteTier,
+} from '@prisma/client';
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,6 +69,7 @@ describe('Publishing API', () => {
     templateVersion: input.template.version,
     schemaVersion: 1,
     publication: null,
+    entitlement: null,
 
     websiteInput: {
       business: input.business,
@@ -85,13 +91,33 @@ describe('Publishing API', () => {
     updatedAt: new Date(),
   };
 
+  function activeEntitlement(
+    tier: WebsiteTier = WebsiteTier.GET_ONLINE,
+  ) {
+    return {
+      tier,
+
+      status: EntitlementStatus.ACTIVE,
+
+      startsAt: new Date(
+        Date.now() - 60_000,
+      ),
+
+      expiresAt: new Date(
+        Date.now() + 86_400_000,
+      ),
+
+      revokedAt: null,
+    };
+  }
+
   const tx = {
     websiteDraft: {
       findUnique: jest.fn(),
     },
 
     publishedWebsite: {
-      findFirst: jest.fn(),
+      findMany: jest.fn(),
       findUnique: jest.fn(),
       upsert: jest.fn(),
       update: jest.fn(),
@@ -173,7 +199,7 @@ describe('Publishing API', () => {
 
     tx.websiteDraft.findUnique.mockResolvedValue(draft);
 
-    tx.publishedWebsite.findFirst.mockResolvedValue(null);
+    tx.publishedWebsite.findMany.mockResolvedValue([]);
 
     tx.publishedWebsite.findUnique.mockResolvedValue(null);
 
@@ -242,6 +268,9 @@ describe('Publishing API', () => {
           offerSlug: 'get-online',
         }),
         'published',
+        {
+          removeTedtekBranding: false,
+        },
       );
 
       expect(
@@ -354,15 +383,345 @@ describe('Publishing API', () => {
     });
 
     it('enforces the free publication limit', async () => {
-      tx.publishedWebsite.findFirst.mockResolvedValue({
-        id: 'another-publication',
+      tx.publishedWebsite.findMany.mockResolvedValue([
+        {
+          websiteDraft: {
+            entitlement: null,
+          },
+        },
+      ]);
+
+      const response =
+        await request(app.getHttpServer())
+          .post(`${endpoint}/publish`)
+          .set('Authorization', authorization)
+          .send({
+            slug: 'acme-solutions',
+          })
+          .expect(409);
+
+      expect(response.body).toMatchObject({
+        code: 'FREE_WEBSITE_LIMIT_REACHED',
+      });
+
+      expect(
+        tx.publishedWebsite.upsert,
+      ).not.toHaveBeenCalled();
+
+      expect(
+        previewMock.generate,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('allows free publishing when only paid websites exist', async () => {
+      tx.publishedWebsite.findMany.mockResolvedValue([
+        {
+          websiteDraft: {
+            entitlement: activeEntitlement(),
+          },
+        },
+
+        {
+          websiteDraft: {
+            entitlement: activeEntitlement(
+              WebsiteTier.BUSINESS_PRO,
+            ),
+          },
+        },
+      ]);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+        })
+        .expect(200);
+
+      expect(
+        tx.publishedWebsite.upsert,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      WebsiteTier.GET_ONLINE,
+      WebsiteTier.BUSINESS_PRO,
+      WebsiteTier.BUSINESS_GROWTH,
+    ])(
+      'allows %s publishing without consuming the free allowance',
+      async (tier) => {
+        tx.websiteDraft.findUnique.mockResolvedValue({
+          ...draft,
+          entitlement: activeEntitlement(tier),
+        });
+
+        tx.publishedWebsite.findMany.mockResolvedValue([
+          {
+            websiteDraft: {
+              entitlement: null,
+            },
+          },
+        ]);
+
+        await request(app.getHttpServer())
+          .post(`${endpoint}/publish`)
+          .set('Authorization', authorization)
+          .send({
+            slug: 'acme-solutions',
+          })
+          .expect(200);
+
+        expect(previewMock.generate).toHaveBeenCalledWith(
+          expect.anything(),
+          'published',
+          {
+            removeTedtekBranding: true,
+          },
+        );
+
+        expect(
+          tx.publishedWebsite.findMany,
+        ).not.toHaveBeenCalled();
+
+        expect(
+          tx.publishedWebsite.upsert,
+        ).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('rejects additional free websites alongside paid websites', async () => {
+      tx.publishedWebsite.findMany.mockResolvedValue([
+        {
+          websiteDraft: {
+            entitlement: activeEntitlement(),
+          },
+        },
+
+        {
+          websiteDraft: {
+            entitlement: null,
+          },
+        },
+      ]);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+        })
+        .expect(409);
+
+      expect(
+        tx.publishedWebsite.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('excludes the current website from the free publication check', async () => {
+      tx.websiteDraft.findUnique.mockResolvedValue({
+        ...draft,
+
+        publication: {
+          slug: 'acme-solutions',
+        },
       });
 
       await request(app.getHttpServer())
         .post(`${endpoint}/publish`)
         .set('Authorization', authorization)
-        .send({ slug: 'acme-solutions' })
+        .send({
+          slug: 'acme-solutions',
+        })
+        .expect(200);
+
+      expect(
+        tx.publishedWebsite.findMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: PublicationStatus.PUBLISHED,
+
+            websiteDraftId: {
+              not: draft.id,
+            },
+
+            websiteDraft: {
+              customerId: customer.id,
+            },
+          },
+        }),
+      );
+    });
+
+    it('retrieves entitlement information during publishing', async () => {
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+        })
+        .expect(200);
+
+      expect(
+        tx.websiteDraft.findUnique,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            entitlement: {
+              select: {
+                tier: true,
+                status: true,
+                startsAt: true,
+                expiresAt: true,
+                revokedAt: true,
+              },
+            },
+          }),
+        }),
+      );
+    });
+
+    it.each([
+      EntitlementStatus.EXPIRED,
+      EntitlementStatus.SUSPENDED,
+      EntitlementStatus.REVOKED,
+    ])(
+      'enforces free limits for %s entitlements',
+      async (status) => {
+        tx.websiteDraft.findUnique.mockResolvedValue({
+          ...draft,
+
+          entitlement: {
+            ...activeEntitlement(),
+            status,
+          },
+        });
+
+        tx.publishedWebsite.findMany.mockResolvedValue([
+          {
+            websiteDraft: {
+              entitlement: null,
+            },
+          },
+        ]);
+
+        await request(app.getHttpServer())
+          .post(`${endpoint}/publish`)
+          .set('Authorization', authorization)
+          .send({
+            slug: 'acme-solutions',
+          })
+          .expect(409);
+
+        expect(
+          tx.publishedWebsite.upsert,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('enforces free limits after automatic expiration', async () => {
+      tx.websiteDraft.findUnique.mockResolvedValue({
+        ...draft,
+
+        entitlement: {
+          ...activeEntitlement(),
+
+          expiresAt: new Date(
+            Date.now() - 1,
+          ),
+        },
+      });
+
+      tx.publishedWebsite.findMany.mockResolvedValue([
+        {
+          websiteDraft: {
+            entitlement: null,
+          },
+        },
+      ]);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+        })
         .expect(409);
+
+      expect(
+        tx.publishedWebsite.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('counts expired published websites against the free allowance', async () => {
+      tx.publishedWebsite.findMany.mockResolvedValue([
+        {
+          websiteDraft: {
+            entitlement: {
+              ...activeEntitlement(),
+
+              expiresAt: new Date(
+                Date.now() - 1,
+              ),
+            },
+          },
+        },
+      ]);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+        })
+        .expect(409);
+
+      expect(
+        tx.publishedWebsite.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('rejects customer-supplied entitlement manipulation', async () => {
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+
+          entitlement: {
+            tier: 'BUSINESS_GROWTH',
+            status: 'ACTIVE',
+          },
+        })
+        .expect(400);
+
+      expect(
+        tx.publishedWebsite.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('requires email verification even for paid websites', async () => {
+      process.env[flag] = 'true';
+
+      tx.websiteDraft.findUnique.mockResolvedValue({
+        ...draft,
+
+        customer: {
+          emailVerifiedAt: null,
+        },
+
+        entitlement: activeEntitlement(
+          WebsiteTier.BUSINESS_GROWTH,
+        ),
+      });
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/publish`)
+        .set('Authorization', authorization)
+        .send({
+          slug: 'acme-solutions',
+        })
+        .expect(403);
 
       expect(
         tx.publishedWebsite.upsert,

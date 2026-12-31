@@ -11,12 +11,19 @@ import {
   getReadableTextColor,
 } from '../utils/brand-colors';
 
+import {
+  renderTedtekBranding,
+} from '../branding/tedtek-branding';
+
 @Injectable()
 export class PreviewRenderer {
   render(
     spec: WebsiteSpec,
     page: GeneratedPage,
     mode: 'preview' | 'published' = 'preview',
+    options: {
+      removeTedtekBranding?: boolean;
+    } = {},
   ): string {
     const primary = resolveBrandColor(
       spec.branding.primaryColor,
@@ -41,6 +48,14 @@ export class PreviewRenderer {
     const description = escapeHtml(
       spec.business.description ?? '',
     );
+
+    const showTedtekBranding =
+      mode === 'published' &&
+      options.removeTedtekBranding !== true;
+
+    const tedtekBranding = showTedtekBranding
+      ? renderTedtekBranding()
+      : '';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -316,6 +331,70 @@ export class PreviewRenderer {
       font-size: 0.875rem;
     }
 
+    /* Tedtek attribution */
+    .tedtek-branding {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1.25rem;
+    }
+
+    .tedtek-branding-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+
+      min-height: 40px;
+      padding: 0.45rem 0.9rem;
+
+      background: #ffffff;
+      color: #051129;
+
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 0.8rem;
+      line-height: 1.3;
+
+      text-decoration: none;
+
+      transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+    }
+
+    .tedtek-branding-link:hover {
+      background: #f8fafc;
+      border-color: #93c5fd;
+    }
+
+    .tedtek-branding-link:focus-visible {
+      outline: 3px solid #60a5fa;
+      outline-offset: 4px;
+    }
+
+    .tedtek-branding-link svg {
+      display: block;
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+    }
+
+    .tedtek-branding-label {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: #475569;
+    }
+
+    .tedtek-branding-name {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #051129;
+    }
+
     /* Responsive layouts */
 
     @media (max-width: 700px) {
@@ -374,6 +453,8 @@ export class PreviewRenderer {
       <p>
         &copy; ${businessName}. All rights reserved.
       </p>
+
+      ${tedtekBranding}
     </div>
   </footer>
 

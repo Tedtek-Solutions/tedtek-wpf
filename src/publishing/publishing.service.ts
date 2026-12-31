@@ -22,6 +22,14 @@ import { GeneratePreviewDto } from '../generation/dto/generate-preview.dto';
 
 import { normalizeWebsiteSlug } from './utils/website-slug';
 
+import {
+  resolveWebsiteEntitlement,
+} from '../entitlements/entitlement-policy';
+
+import {
+  entitlementSelect,
+} from '../entitlements/entitlements.service';
+
 const publicationSelect = {
   id: true,
   websiteDraftId: true,
@@ -80,6 +88,9 @@ export class PublishingService {
                     slug: true,
                   },
                 },
+                entitlement: {
+                  select: entitlementSelect,
+                },
               },
             });
 
@@ -111,29 +122,72 @@ export class PublishingService {
               );
             }
 
-            const existingWebsite =
-              await tx.publishedWebsite.findFirst({
-                where: {
-                  status: PublicationStatus.PUBLISHED,
+            const now = new Date();
 
-                  websiteDraftId: {
-                    not: draft.id,
-                  },
-
-                  websiteDraft: {
-                    customerId,
-                  },
-                },
-
-                select: {
-                  id: true,
-                },
-              });
-
-            if (existingWebsite) {
-              throw new ConflictException(
-                'Your free plan allows one published website.',
+            const entitlement =
+              resolveWebsiteEntitlement(
+                draft.entitlement,
+                now,
               );
+
+            if (!entitlement.features.canPublish) {
+              throw new ForbiddenException({
+                statusCode: 403,
+                code: 'WEBSITE_PUBLISHING_RESTRICTED',
+
+                message:
+                  'Publishing is unavailable for this website.',
+              });
+            }
+
+            // Paid websites have their own publication
+            // allowance and do not consume the free slot.
+            if (!entitlement.isPaid) {
+              const existingWebsites =
+                await tx.publishedWebsite.findMany({
+                  where: {
+                    status: PublicationStatus.PUBLISHED,
+
+                    websiteDraftId: {
+                      not: draft.id,
+                    },
+
+                    websiteDraft: {
+                      customerId,
+                    },
+                  },
+
+                  select: {
+                    websiteDraft: {
+                      select: {
+                        entitlement: {
+                          select: entitlementSelect,
+                        },
+                      },
+                    },
+                  },
+                });
+
+              const hasFreeWebsite =
+                existingWebsites.some((website) => {
+                  const existingEntitlement =
+                    resolveWebsiteEntitlement(
+                      website.websiteDraft.entitlement,
+                      now,
+                    );
+
+                  return !existingEntitlement.isPaid;
+                });
+
+              if (hasFreeWebsite) {
+                throw new ConflictException({
+                  statusCode: 409,
+                  code: 'FREE_WEBSITE_LIMIT_REACHED',
+
+                  message:
+                    'Your free plan allows one published website. Upgrade this website to publish another.',
+                });
+              }
             }
 
             const input = draft.websiteInput;
@@ -178,6 +232,10 @@ export class PublishingService {
             const generated = this.previewService.generate(
               dto,
               'published',
+              {
+                removeTedtekBranding:
+                  entitlement.features.canRemoveBranding,
+              },
             );
 
             const data = {
